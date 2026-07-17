@@ -3,7 +3,7 @@
 Use an **SSH reverse tunnel** so a remote server (AutoDL, cloud VM, etc.) sends outbound HTTP(S) traffic through your **local** Clash / proxy client.
 
 ```
-Remote curl/pip/agent  →  127.0.0.1:7890  →  SSH -R  →  local Clash  →  Internet
+Remote curl/pip/agent  →  127.0.0.1:7890  →  SSH -R  →  local Clash :7890  →  Internet
 ```
 
 Two scripts, run on different machines:
@@ -92,20 +92,110 @@ This writes `~/.local-proxy.env` and optionally appends a block to `~/.bashrc`. 
 
 ---
 
+## Coexistence: Clash + system VPN client (e.g. LetsVPN)
+
+You can run a **system VPN client** (LetsVPN / other TUN VPN) for local apps **and** keep this reverse tunnel working. The key is to treat them as different layers:
+
+| Layer | Who | Role |
+|-------|-----|------|
+| **Ingress for remote traffic** | Clash `mixed-port 7890` | Always required. Remote SSH `-R` lands here. |
+| **Egress for remote traffic** | Clash rules / proxy group | Usually your subscription nodes (e.g. JMS). |
+| **Local apps (browser, etc.)** | LetsVPN TUN / system VPN | Optional; independent of the reverse tunnel. |
+
+### Traffic path when both are running
+
+```
+Remote process
+  → remote 127.0.0.1:7890
+  → SSH reverse tunnel (-R)
+  → local Clash :7890          ← always Clash (not LetsVPN)
+  → Clash select / rules
+      ├─ proxy node (JMS, …)   ← preferred egress
+      └─ DIRECT                ← follows OS default route
+                                   (= LetsVPN if its TUN is up)
+```
+
+**Remote reverse-proxy traffic always enters Clash first.**  
+LetsVPN only affects:
+
+1. Local apps that use the system tunnel, and  
+2. Clash `DIRECT` (and Clash’s own dial to proxy servers, if the VPN owns the default route).
+
+### Red lines (do not break the reverse tunnel)
+
+1. **Keep Clash running** and listening on **`127.0.0.1:7890`**. Do not quit Clash while remotes need egress.
+2. **Do not change Clash `mixed-port` away from `7890`** unless you also update every tunnel (`-R …:127.0.0.1:<port>`) and any local rate-limit relay upstream.
+3. Avoid **Clash Global + DIRECT** while the system VPN is **off** — that makes remote traffic go raw ISP / wall.
+4. Cursor / VS Code may listen on **`[::1]:7890`** (IPv6 localhost) for unrelated port forwarding. That does **not** replace Clash on **`127.0.0.1:7890`** (IPv4). Reverse tunnels must target IPv4 Clash.
+
+### Switching VPN without breaking remotes
+
+| Goal | What to do | Reverse tunnel |
+|------|------------|----------------|
+| Use Clash nodes | Clash Rule + select subscription group; LetsVPN on/off both OK | OK as long as Clash:7890 is up |
+| Prefer system VPN egress | Clash select → `DIRECT` (or fallback to DIRECT) **and** keep LetsVPN connected | OK (Clash still terminates the tunnel) |
+| Stop system VPN | Fine if Clash still has working nodes | OK |
+| Stop Clash / move port | — | **Breaks remotes** |
+
+Optional Clash `fallback` group (recommended when you also run LetsVPN):
+
+```yaml
+- name: auto-fallback
+  type: fallback
+  proxies:
+    - JMS-自动选择   # or your url-test / select group
+    - DIRECT         # falls back to OS route → LetsVPN when online
+  url: http://www.gstatic.com/generate_204
+  interval: 60
+```
+
+Point your main `select` group at `auto-fallback`. Remotes keep using `7890`; when subscription nodes fail, Clash falls back to DIRECT / LetsVPN automatically.
+
+### Optional: rate-limited local relay
+
+If multiple remotes share one Clash uplink, put a local TCP rate-limit relay in front of Clash:
+
+```
+Remote :7890 → SSH -R → local 127.0.0.1:17890 (relay) → Clash 127.0.0.1:7890
+```
+
+Set `LOCAL_PROXY_PORT=17890` in `config.local` for that host. Clash itself must still listen on **7890** as the relay upstream.
+
+### Local shell / CLI tip
+
+Do **not** export `http_proxy=http://127.0.0.1:7890` in your laptop shell while Clash is down or the port is not a real proxy — tools like Codex will fail with “error sending request”. Prefer:
+
+- system VPN / Clash TUN / system proxy for GUI apps, and  
+- `unset http_proxy https_proxy all_proxy` in `~/.zshrc` unless you intentionally want CLI → Clash.
+
+Remote shells still use `proxy-server.sh` → `127.0.0.1:7890` (the reverse tunnel), which is correct.
+
+---
+
 ## Troubleshooting
 
 | Symptom | Fix |
 |---------|-----|
 | `7890 not reachable` on remote | Tunnel not running locally, or SSH disconnected |
-| Local error “proxy not listening” | Start Clash first; confirm mixed-port is `7890` |
+| Local error “proxy not listening” | Start Clash first; confirm mixed-port is `7890` on **127.0.0.1** |
 | curl works with `--proxy` but not in shell | Run `./proxy-server.sh on` or `source ~/.local-proxy.env` |
 | Tunnel drops | Use `--background` + keepalive options (already in script) |
+| Remotes die after “changing Clash port” | Point tunnels / relay back to Clash `7890` |
+| Remotes die after quitting Clash | Start Clash again; VPN client alone cannot replace `:7890` ingress |
 
 Remote check:
 
 ```bash
 ss -tln | grep 7890
 ./proxy-server.sh status
+```
+
+Local check:
+
+```bash
+# Clash mixed-port (IPv4) must be open
+nc -z 127.0.0.1 7890 && echo OK
+curl -s -x http://127.0.0.1:7890 https://www.google.com/generate_204 -o /dev/null -w '%{http_code}\n'
 ```
 
 ---

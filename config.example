@@ -2,12 +2,17 @@
 #   cp config.example config.local
 #
 # Remote SSH target — copy host/port from your cloud console (e.g. AutoDL "SSH登录").
+# Or use an ~/.ssh/config Host alias (supported by launchd daemon variants):
+#   SSH_HOST=gpu4090root
 REMOTE_HOST=region-xxx.autodl.com
 REMOTE_PORT=42151
 REMOTE_USER=root
 
-# Local proxy client (Clash / Surge mixed-port, default 7890)
+# Local side of the reverse tunnel.
+# - Point at Clash mixed-port (default 7890), OR
+# - Point at a local rate-limit relay (e.g. 17890) whose upstream is Clash :7890.
+# Clash itself should stay on 7890 so other remotes / tools keep working.
 LOCAL_PROXY_PORT=7890
 
-# Port exposed on the remote host (usually same as LOCAL_PROXY_PORT)
+# Port exposed on the remote host (usually 7890)
 REMOTE_PROXY_PORT=7890
