@@ -1,0 +1,23 @@
+# Copy to config.local on your LOCAL Mac:
+#   cp config.example config.local
+#
+# You can keep multiple configs (one tunnel process per remote):
+#   config.autodl.local
+#   config.labwise.local
+#   CONFIG_FILE=./config.labwise.local ./tunnel-local.sh --background
+
+# --- AutoDL example ---
+# REMOTE_HOST=region-xxx.autodl.com
+# REMOTE_PORT=42151
+# REMOTE_USER=root
+# IDENTITY_FILE=           # optional; leave empty to use ssh-agent / default keys
+# LOCAL_PROXY_PORT=7890    # Clash / Surge mixed-port on Mac
+# REMOTE_PROXY_PORT=7890   # port bound on remote 127.0.0.1
+
+# --- labwise (AWS China EC2) example ---
+REMOTE_HOST=ec2-161-189-194-243.cn-northwest-1.compute.amazonaws.com.cn
+REMOTE_PORT=22
+REMOTE_USER=ubuntu
+IDENTITY_FILE=~/.ssh/labwise-r3s-instance-test.pem
+LOCAL_PROXY_PORT=7890
+REMOTE_PROXY_PORT=7890

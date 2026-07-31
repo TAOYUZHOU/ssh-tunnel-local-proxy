@@ -43,7 +43,26 @@ Start Clash, then start the tunnel:
 ```bash
 ./tunnel-local.sh              # foreground (keep terminal open)
 ./tunnel-local.sh --background # background + log to tunnel-local.log
+./tunnel-local.sh --no-retry   # single attempt, no auto-reconnect
 ```
+
+### Labwise (second tunnel, same Clash)
+
+AutoDL and labwise each need their **own** `ssh -R` process. Clash still only
+listens on the Mac.
+
+```bash
+cp config.labwise.example config.labwise.local
+# edit IDENTITY_FILE / host; put PEM on the Mac
+./tunnel-labwise.sh --background
+```
+
+See [MAC_LABWISE_SETUP.md](./MAC_LABWISE_SETUP.md) for the full Mac checklist.
+
+The tunnel auto-reconnects by default, with exponential backoff from
+`RETRY_MIN_DELAY` (5s) up to `RETRY_MAX_DELAY` (60s). Backoff is needed because
+the remote port stays bound by the previous session until its server-side
+keepalive expires.
 
 Equivalent manual command:
 
@@ -179,7 +198,7 @@ Remote shells still use `proxy-server.sh` → `127.0.0.1:7890` (the reverse tunn
 | `7890 not reachable` on remote | Tunnel not running locally, or SSH disconnected |
 | Local error “proxy not listening” | Start Clash first; confirm mixed-port is `7890` on **127.0.0.1** |
 | curl works with `--proxy` but not in shell | Run `./proxy-server.sh on` or `source ~/.local-proxy.env` |
-| Tunnel drops | Use `--background` + keepalive options (already in script) |
+| Tunnel drops | Auto-reconnect is on by default; check `tunnel-local.log` / `tunnel-labwise.log` for the reconnect trail |
 | Remotes die after “changing Clash port” | Point tunnels / relay back to Clash `7890` |
 | Remotes die after quitting Clash | Start Clash again; VPN client alone cannot replace `:7890` ingress |
 

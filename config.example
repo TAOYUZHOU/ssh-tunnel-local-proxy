@@ -1,12 +1,19 @@
 # Copy to config.local on your LOCAL machine:
 #   cp config.example config.local
 #
+# For labwise EC2, prefer:
+#   cp config.labwise.example config.labwise.local
+#   ./tunnel-labwise.sh --background
+#
 # Remote SSH target — copy host/port from your cloud console (e.g. AutoDL "SSH登录").
 # Or use an ~/.ssh/config Host alias (supported by launchd daemon variants):
 #   SSH_HOST=gpu4090root
 REMOTE_HOST=region-xxx.autodl.com
 REMOTE_PORT=42151
 REMOTE_USER=root
+
+# Optional PEM / private key (required for labwise EC2; usually empty for AutoDL password/agent)
+# IDENTITY_FILE=~/.ssh/labwise-r3s-instance-test.pem
 
 # Local side of the reverse tunnel.
 # - Point at Clash mixed-port (default 7890), OR
