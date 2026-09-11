@@ -60,9 +60,17 @@ cp config.labwise.example config.labwise.local
 See [MAC_LABWISE_SETUP.md](./MAC_LABWISE_SETUP.md) for the full Mac checklist.
 
 The tunnel auto-reconnects by default, with exponential backoff from
-`RETRY_MIN_DELAY` (5s) up to `RETRY_MAX_DELAY` (60s). Backoff is needed because
-the remote port stays bound by the previous session until its server-side
-keepalive expires.
+`RETRY_MIN_DELAY` (5s) up to `RETRY_MAX_DELAY` (60s). It also rotates a healthy
+SSH session after `TUNNEL_MAX_AGE_SECONDS` (6 hours by default), then reconnects.
+This bounds the lifetime of reverse-forwarding channels and limits the impact
+of a client-side socket leak. Set `TUNNEL_MAX_AGE_SECONDS=0` to disable the
+scheduled rotation. Backoff is needed because the remote port can stay bound
+by the previous session until its server-side keepalive expires.
+
+For a macOS `launchd` job, run the script in the foreground from the plist so
+`launchd` supervises the reconnect loop directly. A typical configuration uses
+`SSH_HOST=gpu4090root` in `config.local`; the alias's host, port, and key come
+from `~/.ssh/config`.
 
 Equivalent manual command:
 
@@ -198,7 +206,7 @@ Remote shells still use `proxy-server.sh` → `127.0.0.1:7890` (the reverse tunn
 | `7890 not reachable` on remote | Tunnel not running locally, or SSH disconnected |
 | Local error “proxy not listening” | Start Clash first; confirm mixed-port is `7890` on **127.0.0.1** |
 | curl works with `--proxy` but not in shell | Run `./proxy-server.sh on` or `source ~/.local-proxy.env` |
-| Tunnel drops | Auto-reconnect is on by default; check `tunnel-local.log` / `tunnel-labwise.log` for the reconnect trail |
+| Tunnel drops or stalls | Auto-reconnect and six-hour rotation are on by default; check `tunnel-local.log` / `tunnel-labwise.log` |
 | Remotes die after “changing Clash port” | Point tunnels / relay back to Clash `7890` |
 | Remotes die after quitting Clash | Start Clash again; VPN client alone cannot replace `:7890` ingress |
 

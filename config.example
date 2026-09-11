@@ -6,11 +6,12 @@
 #   ./tunnel-labwise.sh --background
 #
 # Remote SSH target — copy host/port from your cloud console (e.g. AutoDL "SSH登录").
-# Or use an ~/.ssh/config Host alias (supported by launchd daemon variants):
+# Or use an ~/.ssh/config Host alias (takes precedence over REMOTE_HOST/PORT):
 #   SSH_HOST=gpu4090root
 REMOTE_HOST=region-xxx.autodl.com
 REMOTE_PORT=42151
 REMOTE_USER=root
+# SSH_HOST=gpu4090root
 
 # Optional PEM / private key (required for labwise EC2; usually empty for AutoDL password/agent)
 # IDENTITY_FILE=~/.ssh/labwise-r3s-instance-test.pem
@@ -23,3 +24,9 @@ LOCAL_PROXY_PORT=7890
 
 # Port exposed on the remote host (usually 7890)
 REMOTE_PROXY_PORT=7890
+
+# Recycle a healthy SSH session periodically to bound leaked reverse-forward
+# channels. 6 hours is the default; set to 0 to disable scheduled rotation.
+TUNNEL_MAX_AGE_SECONDS=21600
+TUNNEL_POLL_INTERVAL_SECONDS=30
+TUNNEL_SHUTDOWN_TIMEOUT_SECONDS=10

@@ -18,7 +18,8 @@ BASHRC_MARKER="# >>> local-proxy via SSH tunnel >>>"
 HTTP_PROXY_URL="http://127.0.0.1:${PROXY_PORT}"
 # Only PROXY_PORT is forwarded via SSH -R; use HTTP for ALL_PROXY as well.
 ALL_PROXY_URL="http://127.0.0.1:${PROXY_PORT}"
-NO_PROXY="localhost,127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16"
+# DeepSeek is reachable direct from CN AutoDL; bypass Mac Clash tunnel.
+NO_PROXY="localhost,127.0.0.1,10.0.0.0/8,172.16.0.0/12,192.168.0.0/16,api.deepseek.com,.deepseek.com"
 
 port_open() {
   (echo >/dev/tcp/127.0.0.1/"$1") 2>/dev/null
